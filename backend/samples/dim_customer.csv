@@ -1,0 +1,6 @@
+customer_id,full_name,email,country_code,city,status,balance,credit_limit_x2,source_system
+1,John Smith,john@example.com,US,New York,ACTIVE,100.50,2000,CRM
+2,Jane Doe,jane@example.com,GB,London,UNKNOWN,200.00,4000,CRM
+3,Raj Patel,wrong@example.com,IN,Mumbai,INACTIVE,300.75,6000,CRM
+4,Maria Garcia,maria@example.com,ES,Madrid,ACTIVE,999.99,8000,CRM
+99,Ghost User,ghost@example.com,US,Nowhere,ACTIVE,1.00,2,CRM

@@ -1,0 +1,6 @@
+customer_id,first_name,last_name,email,country,city,status,balance_str,credit_limit,is_deleted
+1,John,Smith,JOHN@EXAMPLE.COM,us, New York ,ACTIVE,100.50,1000,0
+2,Jane,Doe,Jane@Example.com,gb,London,,200.00,2000,0
+3,Raj,Patel,RAJ@EXAMPLE.COM,in,Mumbai,INACTIVE,300.75,3000,0
+4,Maria,Garcia,maria@example.com,es,Madrid,ACTIVE,400.10,4000,0
+5,Old,Record,old@example.com,us,Boston,ACTIVE,50.00,500,1
