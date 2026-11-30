@@ -1,0 +1,64 @@
+{
+  "mapping_name": "customer_to_dim_customer",
+  "version": "1.0",
+  "description": "Maps raw customers to the customer dimension",
+  "source": {
+    "table": "customers_src",
+    "alias": "s",
+    "filter": "is_deleted = 0"
+  },
+  "target": {
+    "table": "dim_customer",
+    "alias": "t"
+  },
+  "key_columns": [
+    { "source_column": "customer_id", "target_column": "customer_id" }
+  ],
+  "fields": [
+    {
+      "target_column": "customer_id",
+      "source_columns": ["customer_id"],
+      "transformation": { "type": "direct" }
+    },
+    {
+      "target_column": "full_name",
+      "source_columns": ["first_name", "last_name"],
+      "transformation": { "type": "concat", "separator": " " }
+    },
+    {
+      "target_column": "email",
+      "source_columns": ["email"],
+      "transformation": { "type": "lower" }
+    },
+    {
+      "target_column": "country_code",
+      "source_columns": ["country"],
+      "transformation": { "type": "upper" }
+    },
+    {
+      "target_column": "city",
+      "source_columns": ["city"],
+      "transformation": { "type": "trim" }
+    },
+    {
+      "target_column": "status",
+      "source_columns": ["status"],
+      "transformation": { "type": "coalesce", "value": "UNKNOWN" }
+    },
+    {
+      "target_column": "balance",
+      "source_columns": ["balance_str"],
+      "transformation": { "type": "cast", "target_type": "DECIMAL(18,2)" }
+    },
+    {
+      "target_column": "credit_limit_x2",
+      "source_columns": ["credit_limit"],
+      "transformation": { "type": "expression", "expression": "credit_limit * 2" }
+    },
+    {
+      "target_column": "source_system",
+      "source_columns": [],
+      "transformation": { "type": "constant", "value": "CRM" }
+    }
+  ]
+}
