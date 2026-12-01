@@ -1,6 +1,7 @@
 import { Link as RouterLink, Route, Routes } from "react-router-dom";
 import { AppBar, Box, Button, Container, Toolbar, Typography } from "@mui/material";
 import TransformationTest from "./pages/TransformationTest";
+import ReconciliationTest from "./pages/ReconciliationTest";
 
 function HomePage() {
   return <Typography variant="h4">DQ Platform</Typography>;
@@ -20,12 +21,16 @@ export default function App() {
           <Button color="inherit" component={RouterLink} to="/transformation">
             Transformation Test
           </Button>
+          <Button color="inherit" component={RouterLink} to="/reconciliation">
+            Reconciliation
+          </Button>
         </Toolbar>
       </AppBar>
       <Container sx={{ py: 3 }}>
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/transformation" element={<TransformationTest />} />
+          <Route path="/reconciliation" element={<ReconciliationTest />} />
         </Routes>
       </Container>
     </Box>
