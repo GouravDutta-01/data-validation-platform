@@ -1,5 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from pathlib import Path
+from fastapi.staticfiles import StaticFiles
 
 from app.api import health, history, mapping, reconciliation, transformation
 from app.core.config import APP_NAME, APP_VERSION, CORS_ORIGINS
@@ -22,3 +24,6 @@ app.include_router(mapping.router, prefix="/api")
 app.include_router(transformation.router, prefix="/api")
 app.include_router(reconciliation.router, prefix="/api")
 app.include_router(history.router, prefix="/api")
+
+app.mount("/demo", StaticFiles(directory=Path(__file__).resolve().parents[1] / "demo", html=True), name="demo")
+

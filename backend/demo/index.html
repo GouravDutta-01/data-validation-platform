@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ETL Testing Platform - Demo</title>
+<style>
+  :root{--bg:#0f172a;--card:#1e293b;--line:#334155;--txt:#e2e8f0;--mut:#94a3b8;--acc:#6366f1;--ok:#22c55e;--bad:#ef4444}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--txt)}
+  header{padding:18px 28px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:14px}
+  header h1{font-size:18px;margin:0}
+  header span{color:var(--mut);font-size:13px}
+  nav{display:flex;gap:6px;padding:12px 28px}
+  nav button{background:transparent;color:var(--mut);border:1px solid var(--line);padding:8px 16px;border-radius:8px;cursor:pointer;font-size:14px}
+  nav button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+  main{padding:8px 28px 40px;max-width:1100px;margin:auto}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
+  label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+  input[type=file]{color:var(--txt);width:100%}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .btns{margin-top:16px;display:flex;gap:10px;flex-wrap:wrap}
+  .btns button{background:var(--acc);color:#fff;border:0;padding:10px 18px;border-radius:8px;cursor:pointer;font-size:14px}
+  .btns button.alt{background:transparent;border:1px solid var(--acc);color:var(--acc)}
+  .btns button:disabled{opacity:.5;cursor:wait}
+  .stats{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+  .stat{background:#0f172a;border:1px solid var(--line);border-radius:10px;padding:10px 16px;min-width:120px}
+  .stat b{display:block;font-size:20px}.stat small{color:var(--mut)}
+  .badge{padding:3px 12px;border-radius:99px;font-weight:600;font-size:13px}
+  .PASS{background:#14532d;color:var(--ok)}.FAIL{background:#7f1d1d;color:var(--bad)}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;word-break:break-word}
+  th{color:var(--mut);font-weight:600}
+  pre{background:#0f172a;border:1px solid var(--line);border-radius:8px;padding:12px;overflow:auto;font-size:12px;max-height:340px}
+  .err{color:var(--bad)}
+  h3{margin:14px 0 6px;font-size:15px}
+  @media(max-width:700px){.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><h1>ETL Testing Platform</h1><span>Offline demo (served by the backend)</span></header>
+<nav>
+  <button class="on" data-tab="run">Run tests</button>
+  <button data-tab="hist">History</button>
+</nav>
+<main>
+  <section id="run">
+    <div class="card">
+      <label>Mapping JSON</label><input type="file" id="map" accept=".json">
+      <div class="row">
+        <div><label>Source CSV</label><input type="file" id="src" accept=".csv"></div>
+        <div><label>Target CSV</label><input type="file" id="tgt" accept=".csv"></div>
+      </div>
+      <div class="btns">
+        <button id="b1">Run transformation validation</button>
+        <button id="b2">Run reconciliation</button>
+        <button id="b3" class="alt">Generate transformation SQL</button>
+        <button id="b4" class="alt">Generate reconciliation SQL</button>
+      </div>
+    </div>
+    <div id="out"></div>
+  </section>
+  <section id="hist" style="display:none">
+    <div class="card"><div class="btns" style="margin:0 0 10px">
+      <button class="alt" id="hall">All</button><button class="alt" id="ht">Transformation</button><button class="alt" id="hr">Reconciliation</button></div>
+      <div id="hlist"></div></div>
+    <div id="hdetail"></div>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const readText = f => f.text();
+
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  $('run').style.display = b.dataset.tab === 'run' ? '' : 'none';
+  $('hist').style.display = b.dataset.tab === 'hist' ? '' : 'none';
+  if (b.dataset.tab === 'hist') loadHistory();
+});
+
+function cell(v){ return v !== null && typeof v === 'object' ? esc(JSON.stringify(v)) : esc(v ?? ''); }
+function table(rows){
+  if (!rows.length) return '';
+  const keys = [...new Set(rows.flatMap(r => Object.keys(r)))];
+  return '<table><tr>' + keys.map(k => `<th>${esc(k)}</th>`).join('') + '</tr>' +
+    rows.map(r => '<tr>' + keys.map(k => {
+      const v = r[k];
+      return `<td>${k === 'status' && v ? `<span class="badge ${esc(v)}">${esc(v)}</span>` : cell(v)}</td>`;
+    }).join('') + '</tr>').join('') + '</table>';
+}
+function renderReport(rep){
+  let h = '<div class="stats">';
+  if (rep.status) h += `<div class="stat"><small>Status</small><b><span class="badge ${esc(rep.status)}">${esc(rep.status)}</span></b></div>`;
+  for (const [k, v] of Object.entries(rep))
+    if (typeof v === 'number') h += `<div class="stat"><small>${esc(k.replace(/_/g, ' '))}</small><b>${v}</b></div>`;
+  h += '</div>';
+  for (const [k, v] of Object.entries(rep))
+    if (Array.isArray(v) && v.length && typeof v[0] === 'object') h += `<h3>${esc(k.replace(/_/g, ' '))}</h3>` + table(v);
+  return h;
+}
+function renderResult(body){
+  if (body.valid === false){
+    return '<div class="card"><h3 class="err">Request not valid</h3>' + table(body.errors || [{message: JSON.stringify(body)}]) + '</div>';
+  }
+  let h = '<div class="card">';
+  if (body.report) h += renderReport(body.report);
+  if (body.expected_sql) h += '<h3>Expected SQL</h3><pre>' + esc(body.expected_sql) + '</pre>';
+  if (body.queries) h += '<h3>Queries</h3>' + body.queries.map(q => '<pre>' + esc(typeof q === 'string' ? q : JSON.stringify(q, null, 2)) + '</pre>').join('');
+  if (body.fields && !body.report) h += '<h3>Fields</h3>' + table(body.fields);
+  if (body.run_id != null) h += `<p style="color:var(--mut)">Saved as run #${body.run_id}</p>`;
+  return h + '</div>';
+}
+
+async function call(btn, fn){
+  const all = document.querySelectorAll('.btns button'); all.forEach(b => b.disabled = true);
+  $('out').innerHTML = '<div class="card">Running...</div>';
+  try { $('out').innerHTML = renderResult(await fn()); }
+  catch(e){ $('out').innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
+  all.forEach(b => b.disabled = false);
+}
+function need(...ids){ for (const i of ids) if (!$(i).files[0]) throw new Error('Please choose all required files.'); }
+async function post(url, withFiles){
+  if (withFiles){
+    need('map','src','tgt');
+    const fd = new FormData();
+    fd.append('mapping_json', await readText($('map').files[0]));
+    fd.append('source_file', $('src').files[0]);
+    fd.append('target_file', $('tgt').files[0]);
+    return (await fetch(url, {method:'POST', body: fd})).json();
+  }
+  need('map');
+  const m = JSON.parse(await readText($('map').files[0]));
+  return (await fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(m)})).json();
+}
+$('b1').onclick = () => call(0, () => post('/api/transformation/validate', true));
+$('b2').onclick = () => call(0, () => post('/api/reconciliation/run', true));
+$('b3').onclick = () => call(0, () => post('/api/transformation/generate-sql', false));
+$('b4').onclick = () => call(0, () => post('/api/reconciliation/generate-sql', false));
+
+async function loadHistory(type){
+  const q = type ? '?run_type=' + type : '';
+  const runs = await (await fetch('/api/history/runs' + q)).json();
+  $('hdetail').innerHTML = '';
+  $('hlist').innerHTML = runs.length ? table(runs) +
+    '<div class="btns">' + runs.map(r => `<button class="alt" onclick="openRun(${r.id})">View #${r.id}</button><button class="alt" onclick="delRun(${r.id})">Delete #${r.id}</button>`).join('') + '</div>'
+    : '<span style="color:var(--mut)">No runs yet.</span>';
+}
+async function openRun(id){
+  const d = await (await fetch('/api/history/runs/' + id)).json();
+  $('hdetail').innerHTML = '<div class="card">' + (d.report ? renderReport(d.report) : '<pre>' + esc(JSON.stringify(d, null, 2)) + '</pre>') + '</div>';
+}
+async function delRun(id){ await fetch('/api/history/runs/' + id, {method:'DELETE'}); loadHistory(); }
+$('hall').onclick = () => loadHistory();
+$('ht').onclick = () => loadHistory('TRANSFORMATION');
+$('hr').onclick = () => loadHistory('RECONCILIATION');
+</script>
+</body>
+</html>
