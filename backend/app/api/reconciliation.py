@@ -1,10 +1,19 @@
+import shutil
+import tempfile
+from pathlib import Path
 from typing import Any, Optional
 
-from fastapi import APIRouter, Body
+from fastapi import APIRouter, Body, File, Form, UploadFile
 from pydantic import BaseModel
 
 from app.mapping.normalizer import normalize_mapping
-from app.mapping.parser import MappingIssue, MappingParseError, parse_mapping_dict
+from app.mapping.parser import (
+    MappingIssue,
+    MappingParseError,
+    parse_mapping_dict,
+    parse_mapping_text,
+)
+from app.recon.executor import ReconReport, run_reconciliation_from_csv
 from app.recon.sql_builder import build_reconciliation_plan
 
 router = APIRouter(prefix="/reconciliation", tags=["reconciliation"])
@@ -20,6 +29,12 @@ class ReconQueryOut(BaseModel):
 class ReconSqlResponse(BaseModel):
     valid: bool
     queries: list[ReconQueryOut] = []
+    errors: list[MappingIssue] = []
+
+
+class ReconRunResponse(BaseModel):
+    valid: bool
+    report: Optional[ReconReport] = None
     errors: list[MappingIssue] = []
 
 
@@ -46,3 +61,31 @@ def generate_reconciliation_sql(payload: Any = Body(...)) -> ReconSqlResponse:
             for q in plan
         ],
     )
+
+
+@router.post("/run", response_model=ReconRunResponse)
+def run_reconciliation_endpoint(
+    mapping_json: str = Form(..., description="Mapping JSON as text"),
+    source_file: UploadFile = File(..., description="Source CSV"),
+    target_file: UploadFile = File(..., description="Target CSV"),
+) -> ReconRunResponse:
+    try:
+        nm = normalize_mapping(parse_mapping_text(mapping_json))
+    except MappingParseError as err:
+        return ReconRunResponse(valid=False, errors=err.issues)
+
+    with tempfile.TemporaryDirectory() as tmp:
+        src_path = Path(tmp) / "source.csv"
+        tgt_path = Path(tmp) / "target.csv"
+        with open(src_path, "wb") as f:
+            shutil.copyfileobj(source_file.file, f)
+        with open(tgt_path, "wb") as f:
+            shutil.copyfileobj(target_file.file, f)
+        try:
+            report = run_reconciliation_from_csv(nm, str(src_path), str(tgt_path))
+        except Exception as exc:  # noqa: BLE001 - surface DuckDB/data errors to the user
+            return ReconRunResponse(
+                valid=False,
+                errors=[MappingIssue(location="execution", message=str(exc))],
+            )
+    return ReconRunResponse(valid=True, report=report)
