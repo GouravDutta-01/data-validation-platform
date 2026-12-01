@@ -1,11 +1,13 @@
 import shutil
 import tempfile
+import time
 from pathlib import Path
 from typing import Any, Optional
 
 from fastapi import APIRouter, Body, File, Form, UploadFile
 from pydantic import BaseModel
 
+from app.db import history
 from app.mapping.normalizer import normalize_mapping
 from app.mapping.parser import (
     MappingIssue,
@@ -36,6 +38,7 @@ class ReconRunResponse(BaseModel):
     valid: bool
     report: Optional[ReconReport] = None
     errors: list[MappingIssue] = []
+    run_id: Optional[int] = None
 
 
 @router.post("/generate-sql", response_model=ReconSqlResponse)
@@ -81,6 +84,7 @@ def run_reconciliation_endpoint(
             shutil.copyfileobj(source_file.file, f)
         with open(tgt_path, "wb") as f:
             shutil.copyfileobj(target_file.file, f)
+        started = time.perf_counter()
         try:
             report = run_reconciliation_from_csv(nm, str(src_path), str(tgt_path))
         except Exception as exc:  # noqa: BLE001 - surface DuckDB/data errors to the user
@@ -88,4 +92,24 @@ def run_reconciliation_endpoint(
                 valid=False,
                 errors=[MappingIssue(location="execution", message=str(exc))],
             )
-    return ReconRunResponse(valid=True, report=report)
+        duration_ms = int((time.perf_counter() - started) * 1000)
+
+    run_id: Optional[int] = None
+    try:
+        run_id = history.save_run(
+            run_type="RECONCILIATION",
+            mapping_name=report.mapping_name,
+            status=report.status,
+            duration_ms=duration_ms,
+            summary={
+                "total_checks": report.total_checks,
+                "passed_checks": report.passed_checks,
+                "failed_checks": report.failed_checks,
+            },
+            report=report.model_dump(),
+            source_file=source_file.filename,
+            target_file=target_file.filename,
+        )
+    except Exception:  # noqa: BLE001 - history must never break a run
+        run_id = None
+    return ReconRunResponse(valid=True, report=report, run_id=run_id)
