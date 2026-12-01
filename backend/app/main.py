@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import health, mapping, transformation
+from app.api import health, mapping, reconciliation, transformation
 from app.core.config import APP_NAME, APP_VERSION, CORS_ORIGINS
 
 app = FastAPI(title=APP_NAME, version=APP_VERSION)
@@ -17,3 +17,4 @@ app.add_middleware(
 app.include_router(health.router, prefix="/api")
 app.include_router(mapping.router, prefix="/api")
 app.include_router(transformation.router, prefix="/api")
+app.include_router(reconciliation.router, prefix="/api")
