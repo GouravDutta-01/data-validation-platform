@@ -1,0 +1,64 @@
+{
+  "mapping_name": "orders_to_fact_orders",
+  "version": "1.0",
+  "description": "Maps raw orders to the fact_orders table",
+  "source": {
+    "table": "orders_src",
+    "alias": "s",
+    "filter": "is_cancelled = 0"
+  },
+  "target": {
+    "table": "fact_orders",
+    "alias": "t"
+  },
+  "key_columns": [
+    { "source_column": "order_id", "target_column": "order_id" }
+  ],
+  "fields": [
+    {
+      "target_column": "order_id",
+      "source_columns": ["order_id"],
+      "transformation": { "type": "direct" }
+    },
+    {
+      "target_column": "customer_full_name",
+      "source_columns": ["cust_first", "cust_last"],
+      "transformation": { "type": "concat", "separator": " " }
+    },
+    {
+      "target_column": "email",
+      "source_columns": ["email"],
+      "transformation": { "type": "lower" }
+    },
+    {
+      "target_column": "country_code",
+      "source_columns": ["country"],
+      "transformation": { "type": "upper" }
+    },
+    {
+      "target_column": "city",
+      "source_columns": ["city"],
+      "transformation": { "type": "trim" }
+    },
+    {
+      "target_column": "order_status",
+      "source_columns": ["order_status"],
+      "transformation": { "type": "coalesce", "value": "UNKNOWN" }
+    },
+    {
+      "target_column": "order_total",
+      "source_columns": ["qty", "unit_price"],
+      "transformation": { "type": "expression", "expression": "qty * unit_price" }
+    },
+    {
+      "target_column": "discount_pct",
+      "source_columns": ["disc_pct"],
+      "transformation": { "type": "cast", "target_type": "DECIMAL(5,2)" }
+    },
+    {
+      "target_column": "channel",
+      "source_columns": [],
+      "transformation": { "type": "constant", "value": "WEB" }
+    }
+  ]
+}

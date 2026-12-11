@@ -1,0 +1,6 @@
+order_id,customer_full_name,email,country_code,city,order_status,order_total,discount_pct,channel
+1001,Alice Nguyen,alice@shop.com,US,Seattle,COMPLETE,45.00,0.10,WEB
+1002,Bob Reed,bob@shop.com,CA,Toronto,UNKNOWN,99.99,0.00,WEB
+1003,Chen Wu,wrong@shop.com,SG,Singapore,PENDING,46.50,0.05,WEB
+1004,Dina Osei,dina@shop.com,NG,Lagos,COMPLETE,37.19,0.15,WEB
+9999,Ghost Order,ghost@shop.com,US,Nowhere,COMPLETE,1.00,0.00,WEB
